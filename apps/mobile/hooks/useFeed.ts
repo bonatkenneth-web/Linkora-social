@@ -47,7 +47,7 @@ export interface UseFeedReturn {
   refresh: () => void;
 }
 
-export function useFeed(offline = false): UseFeedReturn {
+export function useFeed(offline?: boolean): UseFeedReturn {
   const [posts, setPosts] = useState<Post[]>([]);
   const [activity, setActivity] = useState<"refresh" | "page" | null>("refresh");
   const [error, setError] = useState<string | null>(null);
@@ -132,14 +132,18 @@ export function useFeed(offline = false): UseFeedReturn {
     disconnected.current = offline;
     if (offline) lastRefresh.current = null;
     void syncWithNetwork(true);
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active" || offline) return;
-      if (lastRefresh.current === null || Date.now() - lastRefresh.current >= 30_000) {
-        void syncWithNetwork(true);
-      }
-    });
+    // Only the feed screen supplies connectivity. Profile consumers share its cache.
+    const subscription =
+      offline === undefined
+        ? undefined
+        : AppState.addEventListener("change", (state) => {
+            if (state !== "active" || offline) return;
+            if (lastRefresh.current === null || Date.now() - lastRefresh.current >= 30_000) {
+              void syncWithNetwork(true);
+            }
+          });
     return () => {
-      subscription.remove();
+      subscription?.remove();
       mounted.current = false;
       generation.current++;
     };
